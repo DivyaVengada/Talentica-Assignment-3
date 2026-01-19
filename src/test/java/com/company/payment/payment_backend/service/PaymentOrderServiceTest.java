@@ -1,23 +1,24 @@
 package com.company.payment.payment_backend.service;
 
 import com.company.payment.payment_backend.gateway.AuthorizeNetClient;
-import com.company.payment.payment_backend.model.Order;
+import com.company.payment.payment_backend.model.PaymentOrder;
 import com.company.payment.payment_backend.model.dto.*;
 import com.company.payment.payment_backend.repository.OrderRepository;
 import net.authorize.api.contract.v1.CreateTransactionResponse;
 import net.authorize.api.contract.v1.MessageTypeEnum;
 import net.authorize.api.contract.v1.MessagesType;
 import net.authorize.api.contract.v1.TransactionResponse;
+import org.junit.Test;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
 
-class OrderServiceTest {
+
+class PaymentOrderServiceTest {
 
     private OrderRepository orderRepository;
     private AuthorizeNetClient authorizeNetClient;
@@ -58,7 +59,7 @@ class OrderServiceTest {
         PurchaseResponse res = orderService.purchase(req);
 
         assertEquals("PURCHASED", res.getStatus());
-        verify(orderRepository, times(1)).save(any(Order.class));
+        verify(orderRepository, times(1)).save(any(PaymentOrder.class));
     }
 
     @Test
@@ -73,20 +74,19 @@ class OrderServiceTest {
         AuthorizeResponse res = orderService.authorize(req);
 
         assertEquals("AUTHORIZED", res.getStatus());
-        verify(orderRepository, times(1)).save(any(Order.class));
+        verify(orderRepository, times(1)).save(any(PaymentOrder.class));
     }
 
     @Test
     void testCaptureSuccess() {
-        Order order = Order.builder()
-                .orderId("ORDER123")
-                .amount(100.0)
-                .status("AUTHORIZED")
-                .gatewayTransactionId("TXN123")
-                .createdAt(LocalDateTime.now())
-                .build();
+        PaymentOrder paymentOrder = new PaymentOrder();
+        paymentOrder.setOrderId("ORDER123");
+        paymentOrder.setAmount(100.0);
+        paymentOrder.setStatus("AUTHORIZED");
+        paymentOrder.setGatewayTransactionId("TXN123");
+        paymentOrder.setCreatedAt(LocalDateTime.now());
 
-        when(orderRepository.findByOrderId("ORDER123")).thenReturn(order);
+        when(orderRepository.findByOrderId("ORDER123")).thenReturn(paymentOrder);
         when(authorizeNetClient.capturePreviouslyAuthorized(BigDecimal.valueOf(100.0), "TXN123"))
                 .thenReturn(successResponse());
 
@@ -97,20 +97,19 @@ class OrderServiceTest {
         CaptureResponse res = orderService.capture(req);
 
         assertEquals("CAPTURED", res.getStatus());
-        verify(orderRepository).save(order);
+        verify(orderRepository).save(paymentOrder);
     }
 
     @Test
     void testRefundSuccess() {
-        Order order = Order.builder()
-                .orderId("ORDER123")
-                .amount(100.0)
-                .status("PURCHASED")
-                .gatewayTransactionId("TXN123")
-                .createdAt(LocalDateTime.now())
-                .build();
+        PaymentOrder paymentOrder = new PaymentOrder();
+        paymentOrder.setOrderId("ORDER123");
+        paymentOrder.setAmount(100.0);
+        paymentOrder.setStatus("PURCHASED");
+        paymentOrder.setGatewayTransactionId("TXN123");
+        paymentOrder.setCreatedAt(LocalDateTime.now());
 
-        when(orderRepository.findByOrderId("ORDER123")).thenReturn(order);
+        when(orderRepository.findByOrderId("ORDER123")).thenReturn(paymentOrder);
         when(authorizeNetClient.refundTransaction(BigDecimal.valueOf(50.0), "TXN123"))
                 .thenReturn(successResponse());
 
@@ -121,6 +120,6 @@ class OrderServiceTest {
         RefundResponse res = orderService.refund(req);
 
         assertEquals("REFUNDED", res.getStatus());
-        verify(orderRepository).save(order);
+        verify(orderRepository).save(paymentOrder);
     }
 }

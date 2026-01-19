@@ -1,7 +1,9 @@
 package com.company.payment.payment_backend.repository;
-import com.company.payment.payment_backend.model.Order;
+import com.company.payment.payment_backend.model.PaymentOrder;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
-public interface OrderRepository extends JpaRepository<Order, Long> {
-    Order findByOrderId(String orderId);
+@Repository
+public interface OrderRepository extends JpaRepository<PaymentOrder, Long> {
+    PaymentOrder findByOrderId(String orderId);
 }

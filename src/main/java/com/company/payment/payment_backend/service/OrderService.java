@@ -1,10 +1,10 @@
 package com.company.payment.payment_backend.service;
 
 import com.company.payment.payment_backend.gateway.AuthorizeNetClient;
-import com.company.payment.payment_backend.model.Order;
+import com.company.payment.payment_backend.model.PaymentOrder;
 import com.company.payment.payment_backend.model.dto.*;
 import com.company.payment.payment_backend.repository.OrderRepository;
-import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import net.authorize.api.contract.v1.CreateTransactionResponse;
 import net.authorize.api.contract.v1.MessageTypeEnum;
 import net.authorize.api.contract.v1.TransactionResponse;
@@ -15,11 +15,16 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
+@Slf4j
 public class OrderService {
 
     private final OrderRepository orderRepository;
     private final AuthorizeNetClient authorizeNetClient;
+
+    public OrderService(OrderRepository orderRepository, AuthorizeNetClient authorizeNetClient) {
+        this.orderRepository = orderRepository;
+        this.authorizeNetClient = authorizeNetClient;
+    }
 
     // -------------------------------
     // PURCHASE (AUTH + CAPTURE)
@@ -34,21 +39,21 @@ public class OrderService {
 
         String orderId = UUID.randomUUID().toString();
         PurchaseResponse response = new PurchaseResponse();
+        log.info("API Response: {}", apiResponse);
 
         if (isSuccess(apiResponse)) {
             TransactionResponse txn = apiResponse.getTransactionResponse();
 
-            Order order = Order.builder()
-                    .orderId(orderId)
-                    .amount(request.getAmount())
-                    .status("PURCHASED")
-                    .createdAt(LocalDateTime.now())
-                    .gateway("AUTHORIZE_NET")
-                    .gatewayTransactionId(txn.getTransId())
-                    .gatewayAuthCode(txn.getAuthCode())
-                    .build();
+            PaymentOrder paymentOrder = new PaymentOrder();
+            paymentOrder.setOrderId(orderId);
+            paymentOrder.setAmount(request.getAmount());
+            paymentOrder.setStatus("PURCHASED");
+            paymentOrder.setCreatedAt(LocalDateTime.now());
+            paymentOrder.setGateway("AUTHORIZE_NET");
+            paymentOrder.setGatewayTransactionId(txn.getTransId());
+            paymentOrder.setGatewayAuthCode(txn.getAuthCode());
 
-            orderRepository.save(order);
+            orderRepository.save(paymentOrder);
 
             response.setOrderId(orderId);
             response.setStatus("PURCHASED");
@@ -74,22 +79,21 @@ public class OrderService {
                 );
 
         String orderId = UUID.randomUUID().toString();
-        AuthorizeResponse response = new AuthorizeResponse();
+        AuthorizeResponse  response = new AuthorizeResponse();
 
         if (isSuccess(apiResponse)) {
             TransactionResponse txn = apiResponse.getTransactionResponse();
 
-            Order order = Order.builder()
-                    .orderId(orderId)
-                    .amount(request.getAmount())
-                    .status("AUTHORIZED")
-                    .createdAt(LocalDateTime.now())
-                    .gateway("AUTHORIZE_NET")
-                    .gatewayTransactionId(txn.getTransId())
-                    .gatewayAuthCode(txn.getAuthCode())
-                    .build();
+            PaymentOrder paymentOrder = new PaymentOrder();
+            paymentOrder.setOrderId(orderId);
+            paymentOrder.setAmount(request.getAmount());
+            paymentOrder.setStatus("AUTHORIZED");
+            paymentOrder.setCreatedAt(LocalDateTime.now());
+            paymentOrder.setGateway("AUTHORIZE_NET");
+            paymentOrder.setGatewayTransactionId(txn.getTransId());
+            paymentOrder.setGatewayAuthCode(txn.getAuthCode());
 
-            orderRepository.save(order);
+            orderRepository.save(paymentOrder);
 
             response.setOrderId(orderId);
             response.setStatus("AUTHORIZED");
@@ -108,10 +112,10 @@ public class OrderService {
     // -------------------------------
     public CaptureResponse capture(CaptureRequest request) {
 
-        Order order = orderRepository.findByOrderId(request.getOrderId());
+        PaymentOrder paymentOrder = orderRepository.findByOrderId(request.getOrderId());
         CaptureResponse response = new CaptureResponse();
 
-        if (order == null || !"AUTHORIZED".equals(order.getStatus())) {
+        if (paymentOrder == null || !"AUTHORIZED".equals(paymentOrder.getStatus())) {
             response.setOrderId(request.getOrderId());
             response.setStatus("FAILED");
             response.setMessage("Order not found or not authorized");
@@ -121,18 +125,18 @@ public class OrderService {
         CreateTransactionResponse apiResponse =
                 authorizeNetClient.capturePreviouslyAuthorized(
                         BigDecimal.valueOf(request.getAmount()),
-                        order.getGatewayTransactionId()
+                        paymentOrder.getGatewayTransactionId()
                 );
 
         if (isSuccess(apiResponse)) {
-            order.setStatus("CAPTURED");
-            orderRepository.save(order);
+            paymentOrder.setStatus("CAPTURED");
+            orderRepository.save(paymentOrder);
 
-            response.setOrderId(order.getOrderId());
+            response.setOrderId(paymentOrder.getOrderId());
             response.setStatus("CAPTURED");
             response.setMessage("Payment captured");
         } else {
-            response.setOrderId(order.getOrderId());
+            response.setOrderId(paymentOrder.getOrderId());
             response.setStatus("FAILED");
             response.setMessage(extractError(apiResponse));
         }
@@ -145,20 +149,20 @@ public class OrderService {
     // -------------------------------
     public CancelResponse cancel(CancelRequest request) {
 
-        Order order = orderRepository.findByOrderId(request.getOrderId());
+        PaymentOrder paymentOrder = orderRepository.findByOrderId(request.getOrderId());
         CancelResponse response = new CancelResponse();
 
-        if (order == null) {
+        if (paymentOrder == null) {
             response.setOrderId(request.getOrderId());
             response.setStatus("FAILED");
             response.setMessage("Order not found");
             return response;
         }
 
-        order.setStatus("CANCELLED");
-        orderRepository.save(order);
+        paymentOrder.setStatus("CANCELLED");
+        orderRepository.save(paymentOrder);
 
-        response.setOrderId(order.getOrderId());
+        response.setOrderId(paymentOrder.getOrderId());
         response.setStatus("CANCELLED");
         response.setMessage("Order cancelled");
         return response;
@@ -169,10 +173,10 @@ public class OrderService {
     // -------------------------------
     public RefundResponse refund(RefundRequest request) {
 
-        Order order = orderRepository.findByOrderId(request.getOrderId());
+        PaymentOrder paymentOrder = orderRepository.findByOrderId(request.getOrderId());
         RefundResponse response = new RefundResponse();
 
-        if (order == null || (!"PURCHASED".equals(order.getStatus()) && !"CAPTURED".equals(order.getStatus()))) {
+        if (paymentOrder == null || (!"PURCHASED".equals(paymentOrder.getStatus()) && !"CAPTURED".equals(paymentOrder.getStatus()))) {
             response.setOrderId(request.getOrderId());
             response.setStatus("FAILED");
             response.setMessage("Order not refundable");
@@ -182,18 +186,18 @@ public class OrderService {
         CreateTransactionResponse apiResponse =
                 authorizeNetClient.refundTransaction(
                         BigDecimal.valueOf(request.getAmount()),
-                        order.getGatewayTransactionId()
+                        paymentOrder.getGatewayTransactionId()
                 );
 
         if (isSuccess(apiResponse)) {
-            order.setStatus("REFUNDED");
-            orderRepository.save(order);
+            paymentOrder.setStatus("REFUNDED");
+            orderRepository.save(paymentOrder);
 
-            response.setOrderId(order.getOrderId());
+            response.setOrderId(paymentOrder.getOrderId());
             response.setStatus("REFUNDED");
             response.setMessage("Payment refunded");
         } else {
-            response.setOrderId(order.getOrderId());
+            response.setOrderId(paymentOrder.getOrderId());
             response.setStatus("FAILED");
             response.setMessage(extractError(apiResponse));
         }

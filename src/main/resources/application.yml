@@ -25,6 +25,6 @@ management:
 
 
 authorizenet:
-  api-login-id: divyatejaswini3
-  transaction-key: 6P4G4qm2vk88Yb3a
+  api-login-id: 64g6g5NndvYM
+  transaction-key: 37ZCjSWq3k6k934g
   environment: SANDBOX   # or PRODUCTION later

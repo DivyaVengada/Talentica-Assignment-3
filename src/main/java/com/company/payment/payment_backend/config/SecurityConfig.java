@@ -9,9 +9,11 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http.csrf(httpSecurityCsrfConfigurer -> httpSecurityCsrfConfigurer.disable().authorizeHttpRequests(authorizeRequests-> authorizeRequests.requestMatchers("/api/payment/**", "/api/subscription/**", "/api/webhook/**").authenticated().anyRequest().permitAll()))
-           .httpBasic(Customizer.withDefaults());
-        return http.build();
+    public SecurityFilterChain filterChain(HttpSecurity httpSecurity) throws Exception {
+        httpSecurity.csrf(csrf -> csrf.disable()).authorizeHttpRequests(request -> request.
+                requestMatchers("/api/payment/**", "/api/subscription/**", "/api/webhook/**").permitAll()
+                .anyRequest().authenticated());
+
+        return httpSecurity.build();
     }
 }

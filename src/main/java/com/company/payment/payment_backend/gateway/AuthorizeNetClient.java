@@ -1,7 +1,7 @@
 package com.company.payment.payment_backend.gateway;
 
 import com.company.payment.payment_backend.model.dto.AuthorizeNetProperties;
-import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import net.authorize.Environment;
 import net.authorize.api.contract.v1.*;
 import net.authorize.api.controller.CreateTransactionController;
@@ -11,10 +11,14 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 
 @Service
-@RequiredArgsConstructor
+@Slf4j
 public class AuthorizeNetClient {
 
     private final AuthorizeNetProperties properties;
+
+    public AuthorizeNetClient(AuthorizeNetProperties properties) {
+        this.properties = properties;
+    }
 
     private void init() {
         Environment env = "PRODUCTION".equalsIgnoreCase(properties.getEnvironment())
@@ -22,6 +26,8 @@ public class AuthorizeNetClient {
                 : Environment.SANDBOX;
 
         ApiOperationBase.setEnvironment(env);
+        log.info("Properties :{}",properties.getApiLoginId());
+        log.info("Properties :{}",properties.getTransactionKey());
 
         MerchantAuthenticationType merchantAuth = new MerchantAuthenticationType();
         merchantAuth.setName(properties.getApiLoginId());
